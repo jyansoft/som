@@ -1,3 +1,11 @@
+#' Initialize a self-organizing map
+#'
+#' @param data A numeric matrix or data frame of observations.
+#' @param xdim,ydim The horizontal and vertical map dimensions.
+#' @param init Initialization method: `"sample"`, `"random"`, or `"linear"`.
+#' @return `som.init()` returns a matrix of initial code vectors.
+#' @seealso [som()], [normalize()], [filtering()]
+#' @export
 som.init <- function(data, xdim, ydim, init="linear") {
   ## make sure xdim * ydim > 1
   if (xdim == 1 && ydim == 1) stop("Need at least two map cells.")
@@ -58,6 +66,36 @@ som.init <- function(data, xdim, ydim, init="linear") {
   code
 }
 
+#' Train a self-organizing map
+#'
+#' Fit a self-organizing map to a data matrix using two training phases.
+#'
+#' @param data A numeric matrix or data frame of observations.
+#' @param xdim,ydim The horizontal and vertical map dimensions.
+#' @param init Initialization method: `"sample"`, `"random"`, or `"linear"`.
+#' @param alpha Initial learning rates for the two training phases. A single
+#'   value is expanded to two values.
+#' @param alphaType Learning-rate schedule, `"linear"` or `"inverse"`.
+#' @param neigh Neighborhood function, `"bubble"` or `"gaussian"`.
+#' @param topol Map topology, `"rect"` or `"hexa"`.
+#' @param radius Initial neighborhood radii for the two training phases.
+#' @param rlen Number of training steps in each phase.
+#' @param err.radius Neighborhood radius used to calculate the distortion
+#'   measure.
+#' @param inv.alp.c Constant used by the inverse learning-rate schedule.
+#' @param code Initial code matrix for [som.train()].
+#' @param obj A fitted `som` object.
+#' @param newdat New observations to project onto the fitted map.
+#' @return `som()` and `som.train()` return a `som` object containing the
+#'   input data, code vectors, projections, training parameters, and distortion
+#'   measure. `som.update()` returns an updated `som` object, while
+#'   `som.project()` returns projected map coordinates and quantization errors.
+#' @examples
+#' x <- matrix(rnorm(60), nrow = 20)
+#' fit <- som(x, 2, 2, rlen = c(10, 10))
+#' summary(fit)
+#' @seealso [som.init()], [som.update()], [som.project()], [plot.som()]
+#' @export
 som <- function(data, xdim, ydim,
                 init = "linear",
                 alpha = NULL, alphaType = "inverse",
@@ -125,6 +163,8 @@ som <- function(data, xdim, ydim,
   foo
 }
 
+#' @rdname som
+#' @export
 som.train <- function(data, code, xdim, ydim,
                       ##init = "linear",
                       alpha = NULL, alphaType = "inverse",
@@ -175,6 +215,8 @@ som.train <- function(data, code, xdim, ydim,
   foo
 }
 
+#' @rdname som-internal
+#' @keywords internal
 som.par <- function(obj) {
   ALPHA <- c("linear", "inverse")
   NEIGH <- c("bubble", "gaussian")
@@ -190,6 +232,8 @@ som.par <- function(obj) {
   paramv
 }
 
+#' @rdname som
+#' @export
 som.update <- function(obj, alpha = NULL, radius = NULL,
                           rlen = NULL, err.radius = 1, inv.alp.c = NULL) {
   paramv <- som.par(obj)
@@ -219,12 +263,26 @@ som.update <- function(obj, alpha = NULL, radius = NULL,
   foo
 }
   
+#' @rdname som
+#' @export
 som.project <- function(obj, newdat) {
   obj$data <- newdat
   foo <- som.update(obj, rlen = 0)
   foo$visual
 }
 
+#' Calculate the quantization error
+#'
+#' Calculate the average distortion measure for a fitted map.
+#'
+#' @param obj A fitted `som` object.
+#' @param err.radius Neighborhood radius used in the distortion measure.
+#' @return A numeric scalar giving the average weighted distance.
+#' @seealso [som()]
+#' @examples
+#' fit <- som(matrix(rnorm(1000), 100), 2, 4)
+#' qerror(fit, 3)
+#' @export
 qerror <- function(obj, err.radius = 1) {
   if (err.radius == 1) obj$qerror
   else {
@@ -235,6 +293,16 @@ qerror <- function(obj, err.radius = 1) {
   }
 }
 
+#' Summarize a self-organizing map
+#'
+#' Print the training configuration and diagnostics of a `som` object.
+#'
+#' @param object,x A fitted `som` object.
+#' @param ... Unused; included for compatibility with the generic.
+#' @return `summary.som()` prints the configuration and diagnostics.
+#'   `print.som()` also prints the code book and returns it invisibly.
+#' @seealso [som()]
+#' @export
 summary.som <- function(object, ...) {
   cat("Initialization: ", object$init, "\n")
   cat("Topology: ", object$topol, "\n")
@@ -247,12 +315,24 @@ summary.som <- function(object, ...) {
         "with error radius: ", object$err.radius, "\n")
 }
 
+#' @rdname summary.som
+#' @export
 print.som <- function(x, ...) {
   summary(x)
   cat("The code book is:\n")
   print(cbind(x$code.sum, x$code))
 }
 
+#' Internal helper functions
+#'
+#' These functions support training summaries and the base graphics method.
+#' They are not intended for direct use.
+#'
+#' @name som-internal
+#' @keywords internal
+NULL
+
+#' @rdname som-internal
 somsum <- function(obj) { 
   xdim <- obj$xdim 
   ydim <- obj$ydim 
@@ -270,6 +350,19 @@ somsum <- function(obj) {
   data.frame(x, y, nobs) 
 } 
 
+#' Filter gene-expression data
+#'
+#' Apply floor and ceiling values, then retain rows meeting the maximum/minimum
+#' ratio and range thresholds.
+#'
+#' @param x A data frame or matrix of input data.
+#' @param lt Floor value applied to smaller observations.
+#' @param ut Ceiling value applied to larger observations.
+#' @param mmr Minimum maximum/minimum ratio for a row to be retained.
+#' @param mmd Minimum max-minus-min difference for a row to be retained.
+#' @return A matrix containing the filtered rows.
+#' @seealso [normalize()]
+#' @export
 filtering <- function(x, lt=20, ut=16000, mmr=3, mmd=200) {
   if (!is.matrix(x)) x <- as.matrix(x)
   ## floor and ceiling
@@ -282,6 +375,16 @@ filtering <- function(x, lt=20, ut=16000, mmr=3, mmd=200) {
   x[wch,]
 }
 
+#' Normalize data
+#'
+#' Center and scale data so each row (or column) has mean zero and unit
+#' variance.
+#'
+#' @param x A vector, matrix, or data frame of numeric values.
+#' @param byrow Whether to normalize rows; if `FALSE`, normalize columns.
+#' @return A normalized vector, matrix, or data frame.
+#' @seealso [filtering()]
+#' @export
 normalize <- function(x, byrow=TRUE) {
   if (is.vector(x))
     scale(x)
@@ -294,10 +397,14 @@ normalize <- function(x, byrow=TRUE) {
 
 ## The following are to be orphaned, not clean code
 
+#' @rdname som-internal
+#' @keywords internal
 inrange <- function (x, xlim) {
   (x > xlim[1] & x < xlim[2])
 }
   
+#' @rdname som-internal
+#' @keywords internal
 ciplot <- function(x, y, se, n=1, d, ywindow) {
   ind <-  (inrange(y+n*se, ywindow) & inrange(y-n*se, ywindow))
   if (any(ind)) {
@@ -308,6 +415,8 @@ ciplot <- function(x, y, se, n=1, d, ywindow) {
   }
 }
 
+#' @rdname som-internal
+#' @keywords internal
 plotcell <- function(x, y, dat, code, n, sdbar=1, ylim, yadj) { 
 ##  yadj <- 0.1
   text(x+1/2, y+(1-yadj/2), paste("n=", n, sep=""))
@@ -333,6 +442,8 @@ plotcell <- function(x, y, dat, code, n, sdbar=1, ylim, yadj) {
            ss, n=sdbar, 1/100, ywindow=c(y, y+1-yadj))
 }
 
+#' @rdname som-internal
+#' @keywords internal
 somgrids <- function(xdim, ydim, color,
                      yadj=0.1, hexa, ntik, ylim) {
   if (color) color <- rainbow(ydim*xdim, start=.7, end=.1)
@@ -352,6 +463,26 @@ somgrids <- function(xdim, ydim, color,
   }
 }
 
+#' Plot a self-organizing map
+#'
+#' Display map cells with code-vector means and optional standard-error bars.
+#'
+#' @param x A fitted `som` object.
+#' @param sdbar Number of standard errors shown by the bars; use zero to omit
+#'   them.
+#' @param ylim Numeric range displayed on the within-cell vertical axes.
+#' @param color Whether to fill cells with different colors.
+#' @param ntik Number of ticks on each within-cell vertical axis.
+#' @param yadj Proportion of each cell reserved for the observation count.
+#' @param xlab,ylab Axis labels.
+#' @param ... Additional arguments passed to [graphics::plot()].
+#' @return The map is drawn on the active graphics device.
+#' @examples
+#' x <- matrix(rnorm(60), nrow = 20)
+#' fit <- som(x, 2, 2, rlen = c(10, 10))
+#' plot(fit)
+#' @seealso [som()]
+#' @export
 plot.som <- function(x, sdbar=1, ylim=c(-3, 3), color=TRUE, ntik=3, yadj=0.1,
                      xlab="", ylab="", ...) {
  if (!inherits(x, "som")) stop("The funciton must apply to a som object.\n")
