@@ -10,7 +10,7 @@ a factor of gene names; the other columns are numeric time-point
 measurements.
 }
 \source{
-\url{http://genomics.stanford.edu}
+\url{https://genomics.stanford.edu/}
 }
 \description{
 Measurements for 6,601 genes at 18 time points during the yeast cell cycle.

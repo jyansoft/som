@@ -12,6 +12,6 @@
 #' @references Tamayo et al. (1999), "Interpreting patterns of gene expression
 #'   with self-organizing maps: Methods and application to hematopoietic
 #'   differentiation," *PNAS* 96, 2907–2912.
-#' @source <http://genomics.stanford.edu>
+#' @source <https://genomics.stanford.edu/>
 #' @keywords datasets
 NULL
