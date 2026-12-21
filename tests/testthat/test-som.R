@@ -1,0 +1,55 @@
+test_that("initializers return a code vector for each map cell", {
+  x <- matrix(seq_len(60), nrow = 20)
+  for (method in c("sample", "random", "linear")) {
+    set.seed(101)
+    code <- som.init(x, 2, 3, init = method)
+    expect_identical(dim(code), c(6L, 3L))
+    expect_true(all(is.finite(code)))
+  }
+  expect_error(som.init(x, 1, 1), "at least two map cells")
+})
+
+test_that("training, updating, projection, and summaries work", {
+  set.seed(102)
+  x <- matrix(rnorm(60), nrow = 20)
+  fit <- som(x, 2, 2, rlen = c(10, 10))
+
+  expect_s3_class(fit, "som")
+  expect_identical(dim(fit$code), c(4L, 3L))
+  expect_identical(dim(fit$visual), c(20L, 3L))
+  expect_true(is.finite(qerror(fit)))
+  expect_true(is.finite(qerror(fit, err.radius = 2)))
+  expect_output(summary(fit), "Initialization")
+  expect_output(print(fit), "The code book is")
+
+  trained <- som.train(x, fit$code, 2, 2, rlen = 5)
+  expect_s3_class(trained, "som")
+  updated <- som.update(fit, rlen = 5)
+  expect_s3_class(updated, "som")
+  projected <- som.project(fit, x[1:3, , drop = FALSE])
+  expect_identical(dim(projected), c(3L, 3L))
+})
+
+test_that("data preparation functions apply documented transformations", {
+  x <- rbind(c(1, 10, 30), c(5, 50, 300), c(2, 4, 5))
+  filtered <- filtering(x, lt = 1, ut = 100, mmr = 2, mmd = 10)
+  expect_identical(nrow(filtered), 2L)
+  expect_true(all(filtered <= 100))
+
+  normalized <- normalize(x, byrow = TRUE)
+  expect_equal(rowMeans(normalized), rep(0, nrow(x)), tolerance = 1e-12)
+  expect_equal(apply(normalized, 1, sd), rep(1, nrow(x)), tolerance = 1e-12)
+})
+
+test_that("the yeast example data is available with documented dimensions", {
+  data("yeast", package = "som")
+  expect_s3_class(yeast, "data.frame")
+  expect_identical(dim(yeast), c(6601L, 18L))
+  expect_s3_class(yeast$Gene, "factor")
+})
+
+test_that("invalid initialization and topology choices report errors", {
+  x <- matrix(as.numeric(seq_len(30)), nrow = 10)
+  expect_error(som.init(x, 2, 2, init = "unknown"), "Init only supports")
+  expect_error(som(x, 2, 2, topol = "unknown"), "Topol only supports")
+})
