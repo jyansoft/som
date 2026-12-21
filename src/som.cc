@@ -1,4 +1,6 @@
 #include <string>
+#include <R_ext/Rdynload.h>
+#include <R_ext/Visibility.h>
 using namespace std;
 
 #include "SomParam.h"
@@ -236,4 +238,15 @@ extern "C"{
     return ans;
   }
   */
+}
+
+static const R_CallMethodDef CallEntries[] = {
+  {"som", (DL_FUNC) &som, 3},
+  {"som_bat", (DL_FUNC) &som_bat, 4},
+  {NULL, NULL, 0}
+};
+
+void attribute_visible R_init_som(DllInfo *dll) {
+  R_registerRoutines(dll, NULL, CallEntries, NULL, NULL);
+  R_useDynamicSymbols(dll, FALSE);
 }

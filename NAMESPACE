@@ -26,4 +26,4 @@ importFrom(stats,
   sd
 )
 importFrom(utils,data)
-useDynLib(som)
+useDynLib(som, .registration = TRUE)
