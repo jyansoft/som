@@ -1,0 +1,8 @@
+^AGENTS\.md$
+^HANDOFF\.md$
+^Makefile$
+^\.gitignore$
+^cran-comments\.md$
+^\.git$
+^.*\.Rcheck$
+^.*\.tar\.gz$

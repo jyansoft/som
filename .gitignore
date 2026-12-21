@@ -1,0 +1,7 @@
+*.Rcheck/
+*.tar.gz
+src/*.o
+src/*.so
+src/*.dll
+.Rhistory
+.Rproj.user/
