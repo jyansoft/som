@@ -4,10 +4,13 @@
 
 ## R CMD check results
 
-- `R CMD check --no-manual`: Status OK.
-- A complete `R CMD check --as-cran` could not run because this environment
-  cannot resolve CRAN or Bioconductor repository hosts during incoming checks.
-  Run it again in a network-enabled environment before submission.
+- `R CMD check --as-cran som_0.4-0.tar.gz`: Status OK with 2 NOTEs and no
+  errors or warnings.
+- The first NOTE reports the maintainer change from Jun Yan's former UConn
+  address to his current address.
+- The second NOTE reports non-portable compiler flags supplied by the local
+  aarch64 R toolchain (`-mbranch-protection=standard` and
+  `-mno-omit-leaf-frame-pointer`).
 
 ## Maintainer email change
 

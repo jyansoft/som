@@ -1,3 +1,15 @@
+# som 0.4-0 (2026-12-22)
+
+- Expanded `plot.som()` with profile, radar, class-composition, boxplot, and
+  custom glyph views, plus count, property, quality, and neighbor-distance
+  cell fills.
+- Added shared or per-panel scaling for radar glyphs and component-plane
+  small multiples.
+- Preserved matrix dimnames in `normalize()` so named variables remain
+  available after preprocessing.
+- Added reproducible yeast profile and radar examples and a labeled Iris pie
+  example to the `plot.som()` help page.
+
 # som 0.3-6 (2026-12-21)
 
 - Updated the maintainer email address.
