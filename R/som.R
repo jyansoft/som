@@ -389,10 +389,13 @@ normalize <- function(x, byrow=TRUE) {
   if (is.vector(x))
     scale(x)
   else if (is.matrix(x) || is.data.frame(x)) {
-    if (byrow) t(apply(x, 1, scale))
-    else apply(x, 2, scale)
-    }
-  else stop("The object to be normalized must be vector, matrix, or dataframe.\n")
+    x <- as.matrix(x)
+    normalized <- if (byrow) t(apply(x, 1, scale)) else apply(x, 2, scale)
+    dimnames(normalized) <- dimnames(x)
+    normalized
+  } else {
+    stop("The object to be normalized must be vector, matrix, or dataframe.\n")
+  }
 }
 
 som.plot.geometry <- function(xdim, ydim, topol) {
@@ -423,12 +426,25 @@ som.plot.geometry <- function(xdim, ydim, topol) {
               xmax = max(vapply(polygons, function(p) max(p$x), numeric(1))),
               ymin = min(vapply(polygons, function(p) min(p$y), numeric(1))),
               ymax = max(vapply(polygons, function(p) max(p$y), numeric(1))))
+  inradius <- vapply(seq_len(ncell), function(i) {
+    polygon <- polygons[[i]]
+    vertices <- cbind(x = polygon$x, y = polygon$y)
+    next.vertex <- c(seq.int(2L, nrow(vertices)), 1L)
+    edge <- vertices[next.vertex, , drop = FALSE] - vertices
+    cell.center <- center[i, ]
+    center.matrix <- matrix(cell.center, nrow(vertices), 2L, byrow = TRUE)
+    projection <- rowSums((center.matrix - vertices) * edge) / rowSums(edge^2)
+    projection <- pmax(0, pmin(1, projection))
+    closest <- vertices + sweep(edge, 1, projection, `*`)
+    min(sqrt(rowSums((center.matrix - closest)^2)))
+  }, numeric(1))
   distance <- as.matrix(stats::dist(center))
   neighbors <- lapply(seq_len(ncell), function(i) {
     which(abs(distance[i, ] - 1) < 1e-7)
   })
 
   list(center = center, polygons = polygons, bounds = bounds,
+       inradius = inradius,
        neighbors = neighbors, topol = topol)
 }
 
@@ -477,6 +493,12 @@ som.plot.color.values <- function(value, palette, limits = NULL,
     pmin(1, pmax(0, (value[finite] - limits[1]) / diff(limits))))
   list(color = ifelse(finite, palette[pmax(1L, index)], missing),
        palette = palette, limits = limits)
+}
+
+som.plot.radar.limits <- function(value) {
+  limits <- range(c(0, value), finite = TRUE)
+  if (diff(limits) == 0) limits <- limits + c(-0.5, 0.5)
+  limits + c(-1, 1) * diff(limits) * 0.05
 }
 
 som.plot.map.data <- function(x) {
@@ -553,7 +575,7 @@ som.plot.draw.pie <- function(center, counts, colors, radius) {
   }
 }
 
-som.plot.draw.radar <- function(center, value, limits, radius = 0.39,
+som.plot.draw.radar <- function(center, value, limits, radius,
                                 se = NULL, sdbar = 1) {
   n <- length(value)
   angle <- pi / 2 - (seq_len(n) - 1L) * 2 * pi / n
@@ -629,8 +651,9 @@ som.plot.class.data <- function(classif, nobs, ncell, id) {
 #' @param x A fitted `som` object.
 #' @param sdbar Number of standard errors shown in profile or radar views; use
 #'   zero to omit them.
-#' @param ylim Optional value range for the profile or radar view. By default,
-#'   the range is computed from the selected code vectors.
+#' @param ylim Optional value range for the profile or radar view. For radar
+#'   glyphs, an explicit range is shared by all cells; otherwise `same.scale`
+#'   controls whether automatic limits are shared.
 #' @param color Whether to color profile or radar cells by unit.
 #' @param ntik Retained for compatibility; currently unused.
 #' @param yadj Retained for compatibility; currently unused.
@@ -656,16 +679,20 @@ som.plot.class.data <- function(classif, nobs, ncell, id) {
 #' @param show.legend Whether to draw a key for numeric fills or class colors.
 #' @param glyph.args A list of additional arguments passed to a custom glyph
 #'   function.
-#' @param same.scale For multiple property maps, whether all panels use the
-#'   same color limits. Defaults to `TRUE` for direct comparison.
+#' @param same.scale For multiple property maps, whether panels share color
+#'   limits; for radar glyphs, whether cells share radial limits. With radar,
+#'   `FALSE` uses each cell's own code-vector range. Defaults to `TRUE` for
+#'   direct comparisons.
 #' @param layout Optional row and column counts for multiple property maps.
 #'   By default, panels are arranged in a near-square grid.
 #' @details
 #' The `"profile"` glyph displays selected code-vector values within each unit.
 #' The `"radar"` glyph displays at least three selected code-vector values on
-#' radial axes in variable order, using one shared scale across units. Values
-#' below and above zero fall inside and outside the dashed zero reference ring,
-#' respectively, when the scale spans zero.
+#' radial axes in variable order. Values below and above zero fall inside and
+#' outside the dashed zero reference ring, respectively, when the scale spans
+#' zero. The glyph radius is computed from each cell's geometry. By default,
+#' radar cells share one value range; set `same.scale = FALSE` to scale each
+#' cell independently.
 #' The `fill` argument colors whole units by hit count, one code-vector
 #' component, mean quantization error, or mean distance to immediate
 #' neighboring code vectors. The
@@ -697,6 +724,36 @@ som.plot.class.data <- function(classif, nobs, ncell, id) {
 #' plot(fit, type = "radar", variables = 1:4, color = FALSE)
 #' plot(fit, fill = "counts", type = "pie",
 #'      classif = rep(letters[1:3], each = 10))
+#' if (interactive()) {
+#'   data("yeast", package = "som")
+#'   yeast.x <- normalize(filtering(as.matrix(yeast[, -1, drop = FALSE])))
+#'   set.seed(20261222)
+#'   yeast.fit <- som(yeast.x, 6, 5, topol = "hexa",
+#'                    rlen = c(50000, 50000))
+#'   pdf("yeast-profile.pdf", width = 10, height = 8)
+#'   par(mar = c(2.7, 2.7, 2.3, 0.7))
+#'   plot(yeast.fit, type = "profile", variables = colnames(yeast.x),
+#'        sdbar = 1, color = FALSE,
+#'        main = "Yeast cell-cycle expression profiles")
+#'   dev.off()
+#'   radar.variables <- colnames(yeast.x)[seq(1, ncol(yeast.x), by = 2)]
+#'   pdf("yeast-radar.pdf", width = 10, height = 8)
+#'   par(mar = c(2.7, 2.7, 2.3, 0.7))
+#'   plot(yeast.fit, type = "radar", variables = radar.variables,
+#'        sdbar = 1, color = FALSE, same.scale = TRUE,
+#'        main = "Yeast cell-cycle patterns at 20-minute intervals")
+#'   dev.off()
+#'
+#'   iris.x <- normalize(as.matrix(iris[, 1:4]), byrow = FALSE)
+#'   set.seed(20261222)
+#'   iris.fit <- som(iris.x, 5, 4, topol = "hexa", rlen = c(300, 3000))
+#'   pdf("iris-class-pies.pdf", width = 10, height = 6)
+#'   par(mar = c(2.7, 2.7, 2.3, 0.7))
+#'   plot(iris.fit, type = "pie", classif = iris$Species,
+#'        class.colors = c("#0072B2", "#E69F00", "#009E73"),
+#'        main = "Iris species composition by SOM unit")
+#'   dev.off()
+#' }
 #' hit.glyph <- function(cell, cex) {
 #'   at <- cell$xy(0.5, 0.5)
 #'   graphics::text(at[1, "x"], at[1, "y"], cell$hits, cex = cex)
@@ -869,14 +926,28 @@ plot.som <- function(x, sdbar = 1, ylim = NULL, color = TRUE,
     if (identical(type, "radar") && length(variable) < 3L)
       stop("The radar view requires at least three selected variables.",
            call. = FALSE)
+    radar.limits <- NULL
     if (is.null(ylim)) {
-      ylim <- range(x$code[, variable], finite = TRUE)
-      if (identical(type, "radar")) ylim <- range(c(0, ylim))
-      if (diff(ylim) == 0) ylim <- ylim + c(-0.5, 0.5)
-      ylim <- ylim + c(-1, 1) * diff(ylim) * 0.05
+      if (identical(type, "radar")) {
+        if (same.scale) {
+          ylim <- som.plot.radar.limits(x$code[, variable])
+          radar.limits <- rep(list(ylim), nrow(x$code))
+        } else {
+          radar.limits <- lapply(seq_len(nrow(x$code)), function(i) {
+            som.plot.radar.limits(x$code[i, variable])
+          })
+        }
+      } else {
+        ylim <- range(x$code[, variable], finite = TRUE)
+        if (diff(ylim) == 0) ylim <- ylim + c(-0.5, 0.5)
+        ylim <- ylim + c(-1, 1) * diff(ylim) * 0.05
+      }
     }
-    if (length(ylim) != 2L || any(!is.finite(ylim)) || ylim[1] >= ylim[2])
+    if (!is.null(ylim) &&
+        (length(ylim) != 2L || any(!is.finite(ylim)) || ylim[1] >= ylim[2]))
       stop("'ylim' must contain two increasing finite values.", call. = FALSE)
+    if (identical(type, "radar") && !is.null(ylim))
+      radar.limits <- rep(list(ylim), nrow(x$code))
     if (color && identical(fill, "none"))
       fill.colors <- grDevices::rainbow(length(fill.colors), start = 0.7, end = 0.1)
   }
@@ -931,7 +1002,9 @@ plot.som <- function(x, sdbar = 1, ylim = NULL, color = TRUE,
         se <- apply(data[rows, variable, drop = FALSE], 2, stats::sd,
                     na.rm = TRUE) / sqrt(length(rows))
       }
-      som.plot.draw.radar(geometry$center[i, ], x$code[i, variable], ylim,
+      som.plot.draw.radar(geometry$center[i, ], x$code[i, variable],
+                          radar.limits[[i]],
+                          radius = 0.84 * geometry$inradius[i],
                           se = se, sdbar = sdbar)
     }
     graphics::text(geometry$center[, "x"], geometry$center[, "y"] + 0.43,

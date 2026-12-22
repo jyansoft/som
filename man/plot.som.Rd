@@ -34,8 +34,9 @@
 \item{sdbar}{Number of standard errors shown in profile or radar views; use
 zero to omit them.}
 
-\item{ylim}{Optional value range for the profile or radar view. By default,
-the range is computed from the selected code vectors.}
+\item{ylim}{Optional value range for the profile or radar view. For radar
+glyphs, an explicit range is shared by all cells; otherwise \code{same.scale}
+controls whether automatic limits are shared.}
 
 \item{color}{Whether to color profile or radar cells by unit.}
 
@@ -77,8 +78,10 @@ cell fills.}
 \item{glyph.args}{A list of additional arguments passed to a custom glyph
 function.}
 
-\item{same.scale}{For multiple property maps, whether all panels use the
-same color limits. Defaults to \code{TRUE} for direct comparison.}
+\item{same.scale}{For multiple property maps, whether panels share color
+limits; for radar glyphs, whether cells share radial limits. With radar,
+\code{FALSE} uses each cell's own code-vector range. Defaults to \code{TRUE} for
+direct comparisons.}
 
 \item{layout}{Optional row and column counts for multiple property maps.
 By default, panels are arranged in a near-square grid.}
@@ -96,9 +99,11 @@ user-defined glyph.
 \details{
 The \code{"profile"} glyph displays selected code-vector values within each unit.
 The \code{"radar"} glyph displays at least three selected code-vector values on
-radial axes in variable order, using one shared scale across units. Values
-below and above zero fall inside and outside the dashed zero reference ring,
-respectively, when the scale spans zero.
+radial axes in variable order. Values below and above zero fall inside and
+outside the dashed zero reference ring, respectively, when the scale spans
+zero. The glyph radius is computed from each cell's geometry. By default,
+radar cells share one value range; set \code{same.scale = FALSE} to scale each
+cell independently.
 The \code{fill} argument colors whole units by hit count, one code-vector
 component, mean quantization error, or mean distance to immediate
 neighboring code vectors. The
@@ -127,6 +132,36 @@ plot(fit, fill = "property", type = "none", variables = 1:4)
 plot(fit, type = "radar", variables = 1:4, color = FALSE)
 plot(fit, fill = "counts", type = "pie",
      classif = rep(letters[1:3], each = 10))
+if (interactive()) {
+  data("yeast", package = "som")
+  yeast.x <- normalize(filtering(as.matrix(yeast[, -1, drop = FALSE])))
+  set.seed(20261222)
+  yeast.fit <- som(yeast.x, 6, 5, topol = "hexa",
+                   rlen = c(50000, 50000))
+  pdf("yeast-profile.pdf", width = 10, height = 8)
+  par(mar = c(2.7, 2.7, 2.3, 0.7))
+  plot(yeast.fit, type = "profile", variables = colnames(yeast.x),
+       sdbar = 1, color = FALSE,
+       main = "Yeast cell-cycle expression profiles")
+  dev.off()
+  radar.variables <- colnames(yeast.x)[seq(1, ncol(yeast.x), by = 2)]
+  pdf("yeast-radar.pdf", width = 10, height = 8)
+  par(mar = c(2.7, 2.7, 2.3, 0.7))
+  plot(yeast.fit, type = "radar", variables = radar.variables,
+       sdbar = 1, color = FALSE, same.scale = TRUE,
+       main = "Yeast cell-cycle patterns at 20-minute intervals")
+  dev.off()
+
+  iris.x <- normalize(as.matrix(iris[, 1:4]), byrow = FALSE)
+  set.seed(20261222)
+  iris.fit <- som(iris.x, 5, 4, topol = "hexa", rlen = c(300, 3000))
+  pdf("iris-class-pies.pdf", width = 10, height = 6)
+  par(mar = c(2.7, 2.7, 2.3, 0.7))
+  plot(iris.fit, type = "pie", classif = iris$Species,
+       class.colors = c("#0072B2", "#E69F00", "#009E73"),
+       main = "Iris species composition by SOM unit")
+  dev.off()
+}
 hit.glyph <- function(cell, cex) {
   at <- cell$xy(0.5, 0.5)
   graphics::text(at[1, "x"], at[1, "y"], cell$hits, cex = cex)

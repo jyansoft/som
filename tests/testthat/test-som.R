@@ -39,6 +39,12 @@ test_that("data preparation functions apply documented transformations", {
   normalized <- normalize(x, byrow = TRUE)
   expect_equal(rowMeans(normalized), rep(0, nrow(x)), tolerance = 1e-12)
   expect_equal(apply(normalized, 1, sd), rep(1, nrow(x)), tolerance = 1e-12)
+
+  named <- matrix(1:12, nrow = 4,
+                  dimnames = list(paste0("gene", 1:4),
+                                  c("zero", "ten", "twenty")))
+  expect_identical(dimnames(normalize(named)), dimnames(named))
+  expect_identical(dimnames(normalize(named, byrow = FALSE)), dimnames(named))
 })
 
 test_that("the yeast example data is available with documented dimensions", {
@@ -46,6 +52,8 @@ test_that("the yeast example data is available with documented dimensions", {
   expect_s3_class(yeast, "data.frame")
   expect_identical(dim(yeast), c(6601L, 18L))
   expect_s3_class(yeast$Gene, "factor")
+  yeast.expr <- normalize(filtering(as.matrix(yeast[, -1, drop = FALSE])))
+  expect_identical(colnames(yeast.expr), names(yeast)[-1])
 })
 
 test_that("invalid initialization and topology choices report errors", {
@@ -60,6 +68,10 @@ test_that("SOM plots support both geometries and built-in cell views", {
                             dimnames = list(NULL, c("a", "b", "c", "d"))))
   fit <- som(x, 3, 2, topol = "hexa", rlen = c(10, 10))
   classes <- factor(rep(c("one", "two", "three"), each = 10))
+  expect_equal(som:::som.plot.geometry(3, 2, "rect")$inradius,
+               rep(0.5, 6), tolerance = 1e-7)
+  expect_equal(som:::som.plot.geometry(3, 2, "hexa")$inradius,
+               rep(0.5, 6), tolerance = 1e-7)
 
   file <- tempfile(fileext = ".pdf")
   grDevices::pdf(file)
@@ -89,8 +101,9 @@ test_that("SOM plots support both geometries and built-in cell views", {
   expect_no_error(plot(fit, type = "stacked", classif = classes))
   expect_no_error(plot(fit, type = "rose", classif = classes))
   expect_no_error(plot(fit, type = "boxplot", variables = "a"))
-  expect_no_error(plot(fit, type = "radar", variables = 1:4,
-                       color = FALSE, ylim = c(-3, 3)))
+  expect_no_error(plot(fit, type = "radar", variables = 1:4, color = FALSE))
+  expect_no_error(plot(fit, type = "radar", variables = 1:4, color = FALSE,
+                       same.scale = FALSE))
   expect_error(plot(fit, type = "radar", variables = 1:2), "at least three")
 
   calls <- integer()
