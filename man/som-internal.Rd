@@ -4,26 +4,14 @@
 \alias{som.par}
 \alias{som-internal}
 \alias{somsum}
-\alias{inrange}
-\alias{ciplot}
-\alias{plotcell}
-\alias{somgrids}
 \title{Internal helper functions}
 \usage{
 som.par(obj)
 
 somsum(obj)
-
-inrange(x, xlim)
-
-ciplot(x, y, se, n = 1, d, ywindow)
-
-plotcell(x, y, dat, code, n, sdbar = 1, ylim, yadj)
-
-somgrids(xdim, ydim, color, yadj = 0.1, hexa, ntik, ylim)
 }
 \description{
-These functions support training summaries and the base graphics method.
+These functions support training and summary methods.
 They are not intended for direct use.
 }
 \keyword{internal}

@@ -7,43 +7,132 @@
 \method{plot}{som}(
   x,
   sdbar = 1,
-  ylim = c(-3, 3),
+  ylim = NULL,
   color = TRUE,
   ntik = 3,
   yadj = 0.1,
-  xlab = "",
-  ylab = "",
-  ...
+  xlab = "Map x",
+  ylab = "Map y",
+  ...,
+  type = "profile",
+  fill = "none",
+  variables = NULL,
+  classif = NULL,
+  property = NULL,
+  palette = grDevices::terrain.colors,
+  zlim = NULL,
+  class.colors = NULL,
+  show.legend = TRUE,
+  glyph.args = list(),
+  same.scale = TRUE,
+  layout = NULL
 )
 }
 \arguments{
 \item{x}{A fitted \code{som} object.}
 
-\item{sdbar}{Number of standard errors shown by the bars; use zero to omit
-them.}
+\item{sdbar}{Number of standard errors shown in profile or radar views; use
+zero to omit them.}
 
-\item{ylim}{Numeric range displayed on the within-cell vertical axes.}
+\item{ylim}{Optional value range for the profile or radar view. By default,
+the range is computed from the selected code vectors.}
 
-\item{color}{Whether to fill cells with different colors.}
+\item{color}{Whether to color profile or radar cells by unit.}
 
-\item{ntik}{Number of ticks on each within-cell vertical axis.}
+\item{ntik}{Retained for compatibility; currently unused.}
 
-\item{yadj}{Proportion of each cell reserved for the observation count.}
+\item{yadj}{Retained for compatibility; currently unused.}
 
 \item{xlab, ylab}{Axis labels.}
 
-\item{...}{Additional arguments passed to \code{\link[graphics:plot]{graphics::plot()}}.}
+\item{...}{Additional arguments passed to \code{\link[graphics:plot]{graphics::plot()}}. New SOM plot
+options below must be supplied by name.}
+
+\item{type}{Within-cell display: \code{"profile"}, \code{"radar"}, \code{"pie"},
+\code{"stacked"}, \code{"rose"}, \code{"boxplot"}, \code{"none"}, or a function that draws a
+custom glyph for each cell.}
+
+\item{fill}{Map-wide cell fill: \code{"none"}, \code{"counts"}, \code{"property"},
+\code{"quality"}, or \code{"dist.neighbours"}.}
+
+\item{variables}{Variable names or column positions used by the profile,
+radar, boxplot, or multiple property-map view.}
+
+\item{classif}{A class label for each training observation, required by
+\code{"pie"}, \code{"stacked"}, and \code{"rose"}.}
+
+\item{property}{One or more code-vector variable names or column positions
+for the \code{"property"} view. Multiple selections draw component-plane
+small multiples. If omitted, \code{variables} supplies the selection.}
+
+\item{palette}{A color vector or a function returning colors for numeric
+cell fills.}
+
+\item{zlim}{Optional finite value range shared by scalar cell fills.}
+
+\item{class.colors}{Colors for the class levels in class-composition views.}
+
+\item{show.legend}{Whether to draw a key for numeric fills or class colors.}
+
+\item{glyph.args}{A list of additional arguments passed to a custom glyph
+function.}
+
+\item{same.scale}{For multiple property maps, whether all panels use the
+same color limits. Defaults to \code{TRUE} for direct comparison.}
+
+\item{layout}{Optional row and column counts for multiple property maps.
+By default, panels are arranged in a near-square grid.}
 }
 \value{
-The map is drawn on the active graphics device.
+The map is drawn on the active graphics device. Scalar views return
+their per-unit values invisibly; multiple property maps return a named
+list of those vectors invisibly.
 }
 \description{
-Display map cells with code-vector means and optional standard-error bars.
+Draw a rectangular or hexagonal map using code profiles, radar glyphs,
+scalar cell fills, class-composition glyphs, within-cell boxplots, or a
+user-defined glyph.
+}
+\details{
+The \code{"profile"} glyph displays selected code-vector values within each unit.
+The \code{"radar"} glyph displays at least three selected code-vector values on
+radial axes in variable order, using one shared scale across units. Values
+below and above zero fall inside and outside the dashed zero reference ring,
+respectively, when the scale spans zero.
+The \code{fill} argument colors whole units by hit count, one code-vector
+component, mean quantization error, or mean distance to immediate
+neighboring code vectors. The
+\code{"pie"} view shows class proportions and scales pie area by hit count;
+\code{"stacked"} shows class proportions in a fixed-width bar; \code{"rose"} uses
+fixed-angle class sectors whose area is proportional to class count.
+\code{"boxplot"} shows the distribution of one selected training variable in
+each unit. Missing class labels are omitted from class-composition glyphs.
+For component-plane small multiples, supply several variables with
+\code{fill = "property"} and \code{type = "none"}. The panels share a color scale by
+default; set \code{same.scale = FALSE} to scale each panel independently.
+
+A custom glyph function is called once per unit as \code{type(cell, ...)}. The
+\code{cell} list contains the unit index, center, polygon, bounds, hit count,
+code vector, assigned data rows, and optional class labels. The \code{cell$xy()}
+helper maps coordinates from the unit square into a compact area inside the
+cell, so custom glyphs can work with both supported topologies.
 }
 \examples{
-x <- matrix(rnorm(60), nrow = 20)
-fit <- som(x, 2, 2, rlen = c(10, 10))
-plot(fit)
+x <- matrix(rnorm(120), nrow = 30, dimnames = list(NULL, paste0("v", 1:4)))
+fit <- som(x, 3, 3, topol = "hexa", rlen = c(10, 10))
+plot(fit, fill = "counts", type = "none")
+plot(fit, fill = "property", type = "none", property = "v1",
+     zlim = c(-3, 3))
+plot(fit, fill = "property", type = "none", variables = 1:4)
+plot(fit, type = "radar", variables = 1:4, color = FALSE)
+plot(fit, fill = "counts", type = "pie",
+     classif = rep(letters[1:3], each = 10))
+hit.glyph <- function(cell, cex) {
+  at <- cell$xy(0.5, 0.5)
+  graphics::text(at[1, "x"], at[1, "y"], cell$hits, cex = cex)
+}
+plot(fit, type = hit.glyph, glyph.args = list(cex = 0.7),
+     show.legend = FALSE)
 }
 \seealso{
 \code{\link[=som]{som()}}
